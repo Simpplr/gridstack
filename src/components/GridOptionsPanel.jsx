@@ -32,30 +32,50 @@ const HELP = {
   disableDrag:
     'Prevents users from dragging any widget to a new position. Widgets can still be resized unless that is also disabled.',
   disableResize:
-    'Prevents users from resizing any widget. Widgets can still be dragged unless that is also disabled.',
+    'Prevents users from resizing any widget vertically. Widgets always span the full column width.',
   removable:
     'When enabled, widgets can be removed by dragging them completely outside the grid boundary.',
   rtl:
     'Switches the grid to right-to-left layout direction. Widget x-positions are mirrored so x=0 becomes the right edge.',
   sizeToContent:
     'When enabled, widget heights auto-adjust to fit their content instead of using the fixed h value. The height is still row-based (rounded up to the nearest row).',
+  collapseEmpty:
+    'When enabled, empty columns in sections collapse to a thin strip and fully-empty sections hide their column area, eliminating blank spaces on the dashboard.',
 };
 
-export default function GridOptionsPanel({ options, onChange }) {
-  const [collapsed, setCollapsed] = useState(false);
+const GLOBAL_ONLY_KEYS = new Set(['column', 'rtl', 'animate', 'alwaysShowResizeHandle']);
 
-  const update = (key, value) => {
-    onChange({ ...options, [key]: value });
-  };
+const SECTION_OPTION_KEYS = [
+  'cellHeight', 'margin', 'float', 'maxRow', 'minRow',
+  'staticGrid', 'disableDrag', 'disableResize', 'removable',
+  'sizeToContent', 'collapseEmpty',
+];
+
+export function GridOptionControls({ options, onChange, overrideMode, overrides, onReset, sectionOnly }) {
+  const update = (key, value) => onChange(key, value);
+
+  const filteredOut = sectionOnly ? GLOBAL_ONLY_KEYS : new Set();
+
+  const isOverridden = (key) => overrideMode && overrides && overrides[key] !== undefined;
+
+  const resetBtn = (key) =>
+    overrideMode && isOverridden(key) ? (
+      <button
+        className="option-reset-btn"
+        title="Reset to default"
+        onClick={() => onReset?.(key)}
+      >
+        &#x21A9;
+      </button>
+    ) : null;
+
+  const wrapClass = (key) =>
+    `control-row${isOverridden(key) ? ' option-overridden' : ''}`;
 
   return (
-    <div className="panel-section">
-      <div className="panel-header" onClick={() => setCollapsed(!collapsed)}>
-        <span>Grid Options</span>
-        <span className={`chevron ${collapsed ? 'collapsed' : ''}`}>&#9660;</span>
-      </div>
-      <div className={`panel-body ${collapsed ? 'collapsed' : ''}`}>
-        <div className="control-row">
+    <>
+      {!filteredOut.has('column') && (
+        <div className={wrapClass('column')}>
           <OptionLabel label="Columns" help={HELP.column} />
           <input
             type="number"
@@ -64,9 +84,12 @@ export default function GridOptionsPanel({ options, onChange }) {
             value={options.column}
             onChange={(e) => update('column', parseInt(e.target.value) || 12)}
           />
+          {resetBtn('column')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('cellHeight') && (
+        <div className={wrapClass('cellHeight')}>
           <OptionLabel label="Cell Height" help={HELP.cellHeight} />
           <input
             type="text"
@@ -77,9 +100,12 @@ export default function GridOptionsPanel({ options, onChange }) {
             }}
             placeholder="80, auto, 5rem"
           />
+          {resetBtn('cellHeight')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('margin') && (
+        <div className={wrapClass('margin')}>
           <OptionLabel label="Margin (px)" help={HELP.margin} />
           <input
             type="number"
@@ -88,9 +114,12 @@ export default function GridOptionsPanel({ options, onChange }) {
             value={options.margin}
             onChange={(e) => update('margin', parseInt(e.target.value) || 0)}
           />
+          {resetBtn('margin')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('maxRow') && (
+        <div className={wrapClass('maxRow')}>
           <OptionLabel label="Max Row" help={HELP.maxRow} />
           <input
             type="number"
@@ -99,9 +128,12 @@ export default function GridOptionsPanel({ options, onChange }) {
             value={options.maxRow}
             onChange={(e) => update('maxRow', parseInt(e.target.value) || 0)}
           />
+          {resetBtn('maxRow')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('minRow') && (
+        <div className={wrapClass('minRow')}>
           <OptionLabel label="Min Row" help={HELP.minRow} />
           <input
             type="number"
@@ -110,9 +142,12 @@ export default function GridOptionsPanel({ options, onChange }) {
             value={options.minRow}
             onChange={(e) => update('minRow', parseInt(e.target.value) || 0)}
           />
+          {resetBtn('minRow')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('alwaysShowResizeHandle') && (
+        <div className={wrapClass('alwaysShowResizeHandle')}>
           <OptionLabel label="Resize Handles" help={HELP.alwaysShowResizeHandle} />
           <select
             value={options.alwaysShowResizeHandle?.toString() || 'mobile'}
@@ -125,47 +160,102 @@ export default function GridOptionsPanel({ options, onChange }) {
             <option value="true">always show</option>
             <option value="false">on hover only</option>
           </select>
+          {resetBtn('alwaysShowResizeHandle')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('float') && (
+        <div className={wrapClass('float')}>
           <OptionLabel label="Float" help={HELP.float} />
-          <Toggle checked={options.float} onChange={(v) => update('float', v)} />
+          <Toggle checked={!!options.float} onChange={(v) => update('float', v)} />
+          {resetBtn('float')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('animate') && (
+        <div className={wrapClass('animate')}>
           <OptionLabel label="Animate" help={HELP.animate} />
-          <Toggle checked={options.animate} onChange={(v) => update('animate', v)} />
+          <Toggle checked={!!options.animate} onChange={(v) => update('animate', v)} />
+          {resetBtn('animate')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('staticGrid') && (
+        <div className={wrapClass('staticGrid')}>
           <OptionLabel label="Static Grid" help={HELP.staticGrid} />
-          <Toggle checked={options.staticGrid} onChange={(v) => update('staticGrid', v)} />
+          <Toggle checked={!!options.staticGrid} onChange={(v) => update('staticGrid', v)} />
+          {resetBtn('staticGrid')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('disableDrag') && (
+        <div className={wrapClass('disableDrag')}>
           <OptionLabel label="Disable Drag" help={HELP.disableDrag} />
-          <Toggle checked={options.disableDrag} onChange={(v) => update('disableDrag', v)} />
+          <Toggle checked={!!options.disableDrag} onChange={(v) => update('disableDrag', v)} />
+          {resetBtn('disableDrag')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('disableResize') && (
+        <div className={wrapClass('disableResize')}>
           <OptionLabel label="Disable Resize" help={HELP.disableResize} />
-          <Toggle checked={options.disableResize} onChange={(v) => update('disableResize', v)} />
+          <Toggle checked={!!options.disableResize} onChange={(v) => update('disableResize', v)} />
+          {resetBtn('disableResize')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('removable') && (
+        <div className={wrapClass('removable')}>
           <OptionLabel label="Removable" help={HELP.removable} />
-          <Toggle checked={options.removable} onChange={(v) => update('removable', v)} />
+          <Toggle checked={!!options.removable} onChange={(v) => update('removable', v)} />
+          {resetBtn('removable')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('rtl') && (
+        <div className={wrapClass('rtl')}>
           <OptionLabel label="RTL" help={HELP.rtl} />
-          <Toggle checked={options.rtl} onChange={(v) => update('rtl', v)} />
+          <Toggle checked={!!options.rtl} onChange={(v) => update('rtl', v)} />
+          {resetBtn('rtl')}
         </div>
+      )}
 
-        <div className="control-row">
+      {!filteredOut.has('sizeToContent') && (
+        <div className={wrapClass('sizeToContent')}>
           <OptionLabel label="Size to Content" help={HELP.sizeToContent} />
-          <Toggle checked={options.sizeToContent} onChange={(v) => update('sizeToContent', v)} />
+          <Toggle checked={!!options.sizeToContent} onChange={(v) => update('sizeToContent', v)} />
+          {resetBtn('sizeToContent')}
         </div>
+      )}
+
+      {!filteredOut.has('collapseEmpty') && (
+        <div className={wrapClass('collapseEmpty')}>
+          <OptionLabel label="Collapse Empty" help={HELP.collapseEmpty} />
+          <Toggle checked={!!options.collapseEmpty} onChange={(v) => update('collapseEmpty', v)} />
+          {resetBtn('collapseEmpty')}
+        </div>
+      )}
+    </>
+  );
+}
+
+export { SECTION_OPTION_KEYS };
+
+export default function GridOptionsPanel({ options, onChange }) {
+  const [collapsed, setCollapsed] = useState(false);
+
+  const handleChange = (key, value) => {
+    onChange({ ...options, [key]: value });
+  };
+
+  return (
+    <div className="panel-section">
+      <div className="panel-header" onClick={() => setCollapsed(!collapsed)}>
+        <span>Default Options</span>
+        <span className={`chevron ${collapsed ? 'collapsed' : ''}`}>&#9660;</span>
+      </div>
+      <div className={`panel-body ${collapsed ? 'collapsed' : ''}`}>
+        <GridOptionControls options={options} onChange={handleChange} />
       </div>
     </div>
   );

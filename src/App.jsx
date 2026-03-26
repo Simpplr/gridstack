@@ -23,13 +23,48 @@ const INITIAL_OPTIONS = {
   rtl: false,
   sizeToContent: false,
   alwaysShowResizeHandle: 'mobile',
+  collapseEmpty: false,
 };
+
+let sectionCounter = 2;
+
+const INITIAL_SECTIONS = [
+  {
+    id: 'section-1',
+    templateId: '2-col-50-50',
+    label: 'Section 1',
+    desc: '50% / 50%',
+    columns: [
+      {
+        id: 'section-1-col-0',
+        width: 6,
+        initialWidgets: [
+          { id: 'widget-1', x: 0, y: 0, w: 12, h: 2, content: 'Widget 1' },
+          { id: 'widget-2', x: 0, y: 2, w: 12, h: 2, content: 'Widget 2' },
+        ],
+      },
+      {
+        id: 'section-1-col-1',
+        width: 6,
+        initialWidgets: [
+          { id: 'widget-3', x: 0, y: 0, w: 12, h: 2, content: 'Widget 3' },
+          { id: 'widget-4', x: 0, y: 2, w: 12, h: 2, content: 'Widget 4' },
+        ],
+      },
+    ],
+  },
+];
 
 export default function App() {
   const [gridOptions, setGridOptions] = useState(INITIAL_OPTIONS);
+  const [sections, setSections] = useState(INITIAL_SECTIONS);
   const [events, setEvents] = useState([]);
   const [selectedWidgetId, setSelectedWidgetId] = useState(null);
+  const [activeColumn, setActiveColumn] = useState(null);
+  const [sectionOverrides, setSectionOverrides] = useState({});
+  const [mode, setMode] = useState('builder');
   const gridRef = useRef(null);
+  const isPreview = mode === 'preview';
 
   const handleEvent = useCallback((name, items) => {
     setEvents((prev) => {
@@ -45,48 +80,154 @@ export default function App() {
     gridRef.current?.addWidget(opts);
   }, []);
 
-  const handleAddSection = useCallback((widgets) => {
-    gridRef.current?.addSection(widgets);
+  const handleAddSection = useCallback((template) => {
+    const num = sectionCounter++;
+    const sectionId = `section-${num}`;
+    setSections((prev) => [
+      ...prev,
+      {
+        id: sectionId,
+        templateId: template.id,
+        label: `Section ${num}`,
+        desc: template.desc,
+        columns: template.columns.map((col, i) => ({
+          id: `${sectionId}-col-${i}`,
+          width: col.width,
+          initialWidgets: col.initialWidgets ? [...col.initialWidgets] : [],
+        })),
+      },
+    ]);
+  }, []);
+
+  const handleRemoveSection = useCallback((sectionId) => {
+    setSections((prev) => prev.filter((s) => s.id !== sectionId));
+    setActiveColumn((ac) => (ac?.sectionId === sectionId ? null : ac));
+  }, []);
+
+  const handleMoveSection = useCallback((sectionId, direction) => {
+    setSections((prev) => {
+      const idx = prev.findIndex((s) => s.id === sectionId);
+      if (idx < 0) return prev;
+      const newIdx = idx + direction;
+      if (newIdx < 0 || newIdx >= prev.length) return prev;
+      const next = [...prev];
+      [next[idx], next[newIdx]] = [next[newIdx], next[idx]];
+      return next;
+    });
+  }, []);
+
+  const handleUpdateSectionOptions = useCallback((sectionId, key, value) => {
+    setSectionOverrides((prev) => {
+      const current = { ...(prev[sectionId] || {}) };
+      if (value === undefined) {
+        delete current[key];
+      } else {
+        current[key] = value;
+      }
+      if (Object.keys(current).length === 0) {
+        const { [sectionId]: _, ...rest } = prev;
+        return rest;
+      }
+      return { ...prev, [sectionId]: current };
+    });
+  }, []);
+
+  const handleActiveColumnChange = useCallback((sectionId, colIndex) => {
+    setActiveColumn({ sectionId, colIndex });
   }, []);
 
   const handleSelectWidget = useCallback((id) => {
     setSelectedWidgetId((prev) => (prev === id ? null : id));
   }, []);
 
+  const handleLoadLayout = useCallback((sectionData) => {
+    const nonce = Date.now();
+    setSections(
+      sectionData.map((s) => ({
+        ...s,
+        id: `${s.id || 'section'}-${nonce}`,
+        columns: (s.columns || []).map((c, i) => ({
+          ...c,
+          id: `${s.id || 'section'}-${nonce}-col-${i}`,
+        })),
+      }))
+    );
+    setActiveColumn(null);
+  }, []);
+
+  const activeLabel = activeColumn
+    ? (() => {
+        const sec = sections.find((s) => s.id === activeColumn.sectionId);
+        return sec ? `${sec.label}, Col ${activeColumn.colIndex + 1}` : null;
+      })()
+    : null;
+
   return (
     <>
       <header className="app-header">
         <h1>GridStack Playground</h1>
-        <span className="subtitle">Interactive dashboard builder &mdash; configure options, add widgets, and observe behavior in real-time</span>
+        <span className="subtitle">
+          Interactive dashboard builder &mdash; configure options, add widgets, and observe
+          behavior in real-time
+        </span>
+        <div className="mode-toggle-wrapper">
+          <button
+            className={`mode-toggle-btn${mode === 'builder' ? ' active' : ''}`}
+            onClick={() => setMode('builder')}
+          >
+            Builder
+          </button>
+          <button
+            className={`mode-toggle-btn${mode === 'preview' ? ' active' : ''}`}
+            onClick={() => setMode('preview')}
+          >
+            Preview
+          </button>
+        </div>
       </header>
 
       <div className="main-layout">
-        <aside className="sidebar">
-          <SectionTemplates onAddSection={handleAddSection} />
-          <WidgetLibrary />
-          <GridOptionsPanel options={gridOptions} onChange={setGridOptions} />
-          <AddWidgetPanel onAdd={handleAddWidget} />
-          {selectedWidgetId && (
-            <SelectedWidgetPanel
-              widgetId={selectedWidgetId}
-              gridRef={gridRef}
-              onDeselect={() => setSelectedWidgetId(null)}
-            />
-          )}
-          <ActionsPanel gridRef={gridRef} />
-        </aside>
+        {!isPreview && (
+          <aside className="sidebar">
+            <SectionTemplates onAddSection={handleAddSection} />
+            <WidgetLibrary />
+            <GridOptionsPanel options={gridOptions} onChange={setGridOptions} />
+            <AddWidgetPanel onAdd={handleAddWidget} activeLabel={activeLabel} />
+            {selectedWidgetId && (
+              <SelectedWidgetPanel
+                widgetId={selectedWidgetId}
+                gridRef={gridRef}
+                onDeselect={() => setSelectedWidgetId(null)}
+                onDelete={(id) => {
+                  gridRef.current?.removeWidget(id);
+                  setSelectedWidgetId(null);
+                }}
+              />
+            )}
+            <ActionsPanel gridRef={gridRef} />
+          </aside>
+        )}
 
         <div className="center-area">
           <div className="grid-container">
             <GridDashboard
               ref={gridRef}
+              sections={sections}
               gridOptions={gridOptions}
+              sectionOverrides={sectionOverrides}
+              onUpdateSectionOptions={handleUpdateSectionOptions}
               onEvent={handleEvent}
-              selectedWidgetId={selectedWidgetId}
+              selectedWidgetId={isPreview ? null : selectedWidgetId}
               onSelectWidget={handleSelectWidget}
+              activeColumn={activeColumn}
+              onActiveColumnChange={handleActiveColumnChange}
+              onRemoveSection={handleRemoveSection}
+              onMoveSection={handleMoveSection}
+              onLoadLayout={handleLoadLayout}
+              mode={mode}
             />
           </div>
-          <EventLog events={events} onClear={handleClearEvents} />
+          {!isPreview && <EventLog events={events} onClear={handleClearEvents} />}
         </div>
       </div>
     </>

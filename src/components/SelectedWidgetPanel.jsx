@@ -2,23 +2,19 @@ import { useState, useEffect } from 'react';
 import { OptionLabel, InputGroupLabel } from './HelpTip';
 
 const HELP = {
-  x: 'Column position (0-based from the left). Changing this moves the widget horizontally in the grid.',
-  y: 'Row position (0-based from the top). Changing this moves the widget vertically in the grid.',
-  w: 'Width in columns. Increasing makes the widget wider; decreasing makes it narrower.',
+  y: 'Row position (0-based from the top). Changing this moves the widget vertically in the column.',
   h: 'Height in rows. Increasing makes the widget taller; decreasing makes it shorter.',
-  minW: 'Minimum width (in columns) the user can resize this widget to. Leave at 0 to remove the constraint.',
   minH: 'Minimum height (in rows) the user can resize this widget to. Leave at 0 to remove the constraint.',
-  maxW: 'Maximum width (in columns) the user can resize this widget to. Leave at 0 to remove the constraint.',
   maxH: 'Maximum height (in rows) the user can resize this widget to. Leave at 0 to remove the constraint.',
   locked:
     'When locked, this widget cannot be pushed or moved by other widgets during drag/resize operations. It stays fixed in its current position.',
   noMove:
     'Prevents the user from dragging this widget. Other widgets can still push it around unless it is also locked.',
   noResize:
-    'Prevents the user from resizing this widget. It remains at its current dimensions.',
+    'Prevents the user from resizing this widget vertically. It remains at its current height.',
 };
 
-export default function SelectedWidgetPanel({ widgetId, gridRef, onDeselect }) {
+export default function SelectedWidgetPanel({ widgetId, gridRef, onDeselect, onDelete }) {
   const [node, setNode] = useState(null);
 
   useEffect(() => {
@@ -57,34 +53,12 @@ export default function SelectedWidgetPanel({ widgetId, gridRef, onDeselect }) {
 
           <div className="two-col">
             <div className="input-group">
-              <InputGroupLabel label="X" help={HELP.x} />
-              <input
-                type="number"
-                min={0}
-                value={node.x ?? ''}
-                onChange={(e) => handleUpdate('x', parseInt(e.target.value))}
-              />
-            </div>
-            <div className="input-group">
-              <InputGroupLabel label="Y" help={HELP.y} />
+              <InputGroupLabel label="Row (Y)" help={HELP.y} />
               <input
                 type="number"
                 min={0}
                 value={node.y ?? ''}
                 onChange={(e) => handleUpdate('y', parseInt(e.target.value))}
-              />
-            </div>
-          </div>
-
-          <div className="two-col">
-            <div className="input-group">
-              <InputGroupLabel label="Width" help={HELP.w} />
-              <input
-                type="number"
-                min={1}
-                max={12}
-                value={node.w ?? ''}
-                onChange={(e) => handleUpdate('w', parseInt(e.target.value))}
               />
             </div>
             <div className="input-group">
@@ -100,33 +74,12 @@ export default function SelectedWidgetPanel({ widgetId, gridRef, onDeselect }) {
 
           <div className="two-col">
             <div className="input-group">
-              <InputGroupLabel label="Min W" help={HELP.minW} />
-              <input
-                type="number"
-                min={0}
-                value={node.minW ?? ''}
-                onChange={(e) => handleUpdate('minW', parseInt(e.target.value) || undefined)}
-              />
-            </div>
-            <div className="input-group">
               <InputGroupLabel label="Min H" help={HELP.minH} />
               <input
                 type="number"
                 min={0}
                 value={node.minH ?? ''}
                 onChange={(e) => handleUpdate('minH', parseInt(e.target.value) || undefined)}
-              />
-            </div>
-          </div>
-
-          <div className="two-col">
-            <div className="input-group">
-              <InputGroupLabel label="Max W" help={HELP.maxW} />
-              <input
-                type="number"
-                min={0}
-                value={node.maxW ?? ''}
-                onChange={(e) => handleUpdate('maxW', parseInt(e.target.value) || undefined)}
               />
             </div>
             <div className="input-group">
@@ -175,6 +128,14 @@ export default function SelectedWidgetPanel({ widgetId, gridRef, onDeselect }) {
               <span className="slider" />
             </label>
           </div>
+
+          <button
+            className="btn btn-danger"
+            style={{ width: '100%', marginTop: 8 }}
+            onClick={() => onDelete?.(widgetId)}
+          >
+            Delete Widget
+          </button>
         </div>
       </div>
     </div>

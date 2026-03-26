@@ -3,17 +3,11 @@ import { OptionLabel, InputGroupLabel } from './HelpTip';
 
 const HELP = {
   autoPosition:
-    'When enabled, the widget is placed in the first available empty space automatically, ignoring any x/y values you set.',
-  x: 'Column position (0-based from the left). The widget\'s left edge starts at this column index.',
+    'When enabled, the widget is placed in the first available row automatically, ignoring the Y value you set.',
   y: 'Row position (0-based from the top). The widget\'s top edge starts at this row index.',
-  w: 'Width of the widget in columns. For a 12-column grid, w=6 means the widget spans half the grid.',
   h: 'Height of the widget in rows. Combined with cellHeight, this determines the pixel height.',
-  minW:
-    'Minimum width (in columns) the widget can be resized to. Prevents the user from making it narrower than this.',
   minH:
     'Minimum height (in rows) the widget can be resized to. Prevents the user from making it shorter than this.',
-  maxW:
-    'Maximum width (in columns) the widget can be resized to. Prevents the user from making it wider than this.',
   maxH:
     'Maximum height (in rows) the widget can be resized to. Prevents the user from making it taller than this.',
   locked:
@@ -21,20 +15,16 @@ const HELP = {
   noMove:
     'Prevents the user from dragging this specific widget. Other widgets can still push it unless it is also locked.',
   noResize:
-    'Prevents the user from resizing this specific widget. It stays at its current w/h dimensions.',
+    'Prevents the user from resizing this specific widget vertically. It stays at its current height.',
   id: 'A unique identifier for this widget (stored as gs-id attribute). Used for save/load and programmatic access. Auto-generated if left empty.',
   content:
     'The display label shown inside the widget. This is the visible text content rendered in the widget body.',
 };
 
 const DEFAULT_WIDGET = {
-  x: '',
   y: '',
-  w: 2,
   h: 2,
-  minW: '',
   minH: '',
-  maxW: '',
   maxH: '',
   locked: false,
   noMove: false,
@@ -44,7 +34,7 @@ const DEFAULT_WIDGET = {
   content: '',
 };
 
-export default function AddWidgetPanel({ onAdd }) {
+export default function AddWidgetPanel({ onAdd, activeLabel }) {
   const [collapsed, setCollapsed] = useState(false);
   const [form, setForm] = useState({ ...DEFAULT_WIDGET });
 
@@ -56,18 +46,16 @@ export default function AddWidgetPanel({ onAdd }) {
     const widget = {};
 
     if (!form.autoPosition) {
-      if (form.x !== '') widget.x = parseInt(form.x);
       if (form.y !== '') widget.y = parseInt(form.y);
     } else {
       widget.autoPosition = true;
     }
 
-    widget.w = parseInt(form.w) || 2;
+    widget.w = 12;
+    widget.x = 0;
     widget.h = parseInt(form.h) || 2;
 
-    if (form.minW !== '') widget.minW = parseInt(form.minW);
     if (form.minH !== '') widget.minH = parseInt(form.minH);
-    if (form.maxW !== '') widget.maxW = parseInt(form.maxW);
     if (form.maxH !== '') widget.maxH = parseInt(form.maxH);
 
     if (form.locked) widget.locked = true;
@@ -88,6 +76,13 @@ export default function AddWidgetPanel({ onAdd }) {
         <span className={`chevron ${collapsed ? 'collapsed' : ''}`}>&#9660;</span>
       </div>
       <div className={`panel-body ${collapsed ? 'collapsed' : ''}`}>
+        {activeLabel ? (
+          <div className="active-column-badge">Target: {activeLabel}</div>
+        ) : (
+          <div style={{ fontSize: 10, color: 'var(--text-secondary)', marginBottom: 6 }}>
+            Click a column in the dashboard to set the target
+          </div>
+        )}
         <div className="control-row">
           <OptionLabel label="Auto Position" help={HELP.autoPosition} />
           <label className="toggle">
@@ -101,39 +96,18 @@ export default function AddWidgetPanel({ onAdd }) {
         </div>
 
         {!form.autoPosition && (
-          <div className="two-col">
-            <div className="input-group">
-              <InputGroupLabel label="X" help={HELP.x} />
-              <input
-                type="number"
-                min={0}
-                value={form.x}
-                onChange={(e) => update('x', e.target.value)}
-              />
-            </div>
-            <div className="input-group">
-              <InputGroupLabel label="Y" help={HELP.y} />
-              <input
-                type="number"
-                min={0}
-                value={form.y}
-                onChange={(e) => update('y', e.target.value)}
-              />
-            </div>
+          <div className="input-group">
+            <InputGroupLabel label="Row (Y)" help={HELP.y} />
+            <input
+              type="number"
+              min={0}
+              value={form.y}
+              onChange={(e) => update('y', e.target.value)}
+            />
           </div>
         )}
 
         <div className="two-col">
-          <div className="input-group">
-            <InputGroupLabel label="Width (w)" help={HELP.w} />
-            <input
-              type="number"
-              min={1}
-              max={12}
-              value={form.w}
-              onChange={(e) => update('w', e.target.value)}
-            />
-          </div>
           <div className="input-group">
             <InputGroupLabel label="Height (h)" help={HELP.h} />
             <input
@@ -141,19 +115,6 @@ export default function AddWidgetPanel({ onAdd }) {
               min={1}
               value={form.h}
               onChange={(e) => update('h', e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="two-col">
-          <div className="input-group">
-            <InputGroupLabel label="Min W" help={HELP.minW} />
-            <input
-              type="number"
-              min={1}
-              value={form.minW}
-              onChange={(e) => update('minW', e.target.value)}
-              placeholder="none"
             />
           </div>
           <div className="input-group">
@@ -168,27 +129,15 @@ export default function AddWidgetPanel({ onAdd }) {
           </div>
         </div>
 
-        <div className="two-col">
-          <div className="input-group">
-            <InputGroupLabel label="Max W" help={HELP.maxW} />
-            <input
-              type="number"
-              min={1}
-              value={form.maxW}
-              onChange={(e) => update('maxW', e.target.value)}
-              placeholder="none"
-            />
-          </div>
-          <div className="input-group">
-            <InputGroupLabel label="Max H" help={HELP.maxH} />
-            <input
-              type="number"
-              min={1}
-              value={form.maxH}
-              onChange={(e) => update('maxH', e.target.value)}
-              placeholder="none"
-            />
-          </div>
+        <div className="input-group">
+          <InputGroupLabel label="Max H" help={HELP.maxH} />
+          <input
+            type="number"
+            min={1}
+            value={form.maxH}
+            onChange={(e) => update('maxH', e.target.value)}
+            placeholder="none"
+          />
         </div>
 
         <div className="control-row">

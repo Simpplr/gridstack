@@ -41,7 +41,8 @@ export default function ActionsPanel({ gridRef }) {
 
   const handleLoad = () => {
     try {
-      const data = JSON.parse(loadJson || savedJson);
+      const raw = JSON.parse(loadJson || savedJson);
+      const data = Array.isArray(raw) ? raw : raw?.sections;
       if (Array.isArray(data)) {
         gridRef.current?.load(data);
       }

@@ -59,6 +59,39 @@ body {
 .app-header .subtitle {
   font-size: 12px;
   color: var(--text-secondary);
+  flex: 1;
+}
+
+/* Mode toggle (Builder / Preview) */
+.mode-toggle-wrapper {
+  display: flex;
+  background: var(--bg-tertiary);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.mode-toggle-btn {
+  padding: 5px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+  letter-spacing: 0.3px;
+}
+
+.mode-toggle-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.mode-toggle-btn.active {
+  background: var(--accent);
+  color: #fff;
 }
 
 /* Main Layout */
@@ -423,13 +456,284 @@ body {
   margin-bottom: 8px;
 }
 
+/* Dashboard sections */
+.dashboard-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dashboard-section {
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-color);
+  min-height: 34px;
+}
+
+.section-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.section-desc {
+  font-weight: 400;
+  color: var(--text-secondary);
+  font-size: 11px;
+}
+
+.section-controls {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.section-ctrl-btn {
+  padding: 2px 6px !important;
+  font-size: 12px !important;
+  line-height: 1;
+  min-width: 24px;
+}
+
+.section-columns {
+  display: flex;
+  gap: 6px;
+  background: var(--bg-secondary);
+  padding: 6px;
+}
+
+.section-column {
+  background: var(--bg-primary);
+  min-height: 120px;
+  position: relative;
+  transition: box-shadow 0.15s, flex 0.25s ease, opacity 0.2s ease;
+}
+
+.section-column.active {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.section-column.empty {
+  min-height: 60px;
+  border: 1px dashed var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.5;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.section-column.empty .grid-stack {
+  display: none;
+}
+
+.section-column.empty::after {
+  content: 'Empty';
+  font-size: 10px;
+  color: var(--text-secondary);
+  writing-mode: vertical-lr;
+  letter-spacing: 1px;
+}
+
+.section-column.empty.active {
+  opacity: 0.7;
+}
+
+.preview-mode .section-column.empty {
+  border: none;
+  min-height: 0;
+  flex: 0 0 0px !important;
+  padding: 0;
+  opacity: 0;
+}
+
+.preview-mode .section-column.empty::after {
+  display: none;
+}
+
+.section-columns-hidden {
+  display: none;
+}
+
+.section-all-empty-msg {
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 400;
+  margin-left: 6px;
+}
+
+/* Section gear button */
+.section-gear-btn {
+  font-size: 14px !important;
+  opacity: 0.6;
+  transition: all 0.15s;
+}
+
+.section-gear-btn:hover {
+  opacity: 1;
+}
+
+.section-gear-btn.active {
+  opacity: 1;
+  color: var(--accent);
+  background: rgba(108, 122, 238, 0.15);
+  border-color: var(--accent);
+}
+
+.section-gear-btn.has-overrides {
+  opacity: 0.9;
+  color: var(--warning);
+}
+
+.section-gear-btn.has-overrides.active {
+  color: var(--accent);
+}
+
+/* Section inline settings panel */
+.section-settings {
+  border-bottom: 1px solid var(--border-color);
+  background: rgba(36, 39, 54, 0.7);
+  animation: slideDown 0.15s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+  }
+  to {
+    opacity: 1;
+    max-height: 600px;
+  }
+}
+
+.section-settings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.section-overrides-badge {
+  font-size: 9px;
+  font-weight: 600;
+  background: var(--warning);
+  color: #1a1d27;
+  padding: 1px 6px;
+  border-radius: 8px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.section-settings-body {
+  padding: 8px 12px 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 16px;
+}
+
+.section-settings-body .control-row {
+  margin-bottom: 4px;
+  gap: 6px;
+}
+
+.section-settings-body .control-row label {
+  min-width: 70px;
+  font-size: 11px;
+}
+
+.section-settings-body .control-row input[type="number"],
+.section-settings-body .control-row input[type="text"],
+.section-settings-body .control-row select {
+  max-width: 100px;
+  font-size: 11px;
+  padding: 3px 6px;
+}
+
+/* Option override indicator */
+.option-overridden {
+  position: relative;
+  border-left: 2px solid var(--warning);
+  padding-left: 6px;
+  border-radius: 2px;
+}
+
+/* Reset button for overridden options */
+.option-reset-btn {
+  background: none;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 3px;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: all 0.15s;
+}
+
+.option-reset-btn:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: white;
+}
+
+/* Preview mode: hide editing controls */
+.dashboard-section.preview-mode .widget-remove {
+  display: none !important;
+}
+
+.dashboard-section.preview-mode .section-header {
+  padding: 4px 12px;
+  min-height: 28px;
+  opacity: 0.7;
+}
+
+.dashboard-section.preview-mode .widget-info {
+  display: none;
+}
+
+
+/* Active column indicator label */
+.active-column-badge {
+  display: inline-block;
+  font-size: 10px;
+  background: var(--accent);
+  color: white;
+  padding: 2px 8px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
 /* Grid area styling */
 .grid-stack {
-  min-height: 300px;
+  min-height: 100px;
   background-image:
     radial-gradient(circle, var(--border-color) 1px, transparent 1px);
   background-size: 20px 20px;
   background-position: 10px 10px;
+}
+
+.grid-stack > .grid-stack-item > .grid-stack-item-content {
+  inset: var(--gs-item-margin-top, 10px) var(--gs-item-margin-right, 10px) var(--gs-item-margin-bottom, 10px) var(--gs-item-margin-left, 10px);
 }
 
 .grid-stack-item-content {
