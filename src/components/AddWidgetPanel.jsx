@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { OptionLabel, InputGroupLabel } from './HelpTip';
 
 const HELP = {
@@ -24,6 +24,7 @@ const HELP = {
 const DEFAULT_WIDGET = {
   y: '',
   h: 2,
+  w: 12,
   minH: '',
   maxH: '',
   locked: false,
@@ -32,11 +33,17 @@ const DEFAULT_WIDGET = {
   autoPosition: true,
   id: '',
   content: '',
+  type: 'generic',
+  asyncDelay: 2,
 };
 
-export default function AddWidgetPanel({ onAdd, activeLabel }) {
+export default function AddWidgetPanel({ onAdd, activeLabel, isFlex = false }) {
   const [collapsed, setCollapsed] = useState(false);
   const [form, setForm] = useState({ ...DEFAULT_WIDGET });
+
+  useEffect(() => {
+    update('w', isFlex ? 6 : 12);
+  }, [isFlex]);
 
   const update = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -51,7 +58,7 @@ export default function AddWidgetPanel({ onAdd, activeLabel }) {
       widget.autoPosition = true;
     }
 
-    widget.w = 12;
+    widget.w = parseInt(form.w) || (isFlex ? 6 : 12);
     widget.x = 0;
     widget.h = parseInt(form.h) || 2;
 
@@ -64,6 +71,13 @@ export default function AddWidgetPanel({ onAdd, activeLabel }) {
 
     if (form.id) widget.id = form.id;
     widget.content = form.content || `Widget ${Date.now().toString(36)}`;
+
+    if (form.type && form.type !== 'generic') {
+      widget.type = form.type;
+      if (form.type === 'async-metric' || form.type === 'async-chart') {
+        widget.asyncDelay = form.asyncDelay || 2;
+      }
+    }
 
     onAdd(widget);
     setForm({ ...DEFAULT_WIDGET, content: '' });
@@ -84,6 +98,32 @@ export default function AddWidgetPanel({ onAdd, activeLabel }) {
           </div>
         )}
         <div className="control-row">
+          <OptionLabel label="Tile Type" help="Visual style of the tile. Async types simulate late-loading API data." />
+          <select value={form.type} onChange={(e) => {
+            const t = e.target.value;
+            const heights = { metric: 2, chart: 4, text: 3, table: 5, 'async-metric': 2, 'async-chart': 3 };
+            update('type', t);
+            if (heights[t]) update('h', heights[t]);
+          }}>
+            <option value="generic">Generic</option>
+            <option value="metric">Metric Card</option>
+            <option value="chart">Chart</option>
+            <option value="text">Text Block</option>
+            <option value="table">Table</option>
+            <option value="async-metric">Async Metric (loads in Xs)</option>
+            <option value="async-chart">Async Chart (loads in Xs, grows)</option>
+          </select>
+        </div>
+
+        {(form.type === 'async-metric' || form.type === 'async-chart') && (
+          <div className="input-group">
+            <InputGroupLabel label="Load delay (s)" help="Seconds before the tile 'loads' its content. Simulates API fetch time." />
+            <input type="number" min={1} max={10} value={form.asyncDelay}
+              onChange={(e) => update('asyncDelay', parseInt(e.target.value) || 2)} />
+          </div>
+        )}
+
+        <div className="control-row">
           <OptionLabel label="Auto Position" help={HELP.autoPosition} />
           <label className="toggle">
             <input
@@ -103,6 +143,19 @@ export default function AddWidgetPanel({ onAdd, activeLabel }) {
               min={0}
               value={form.y}
               onChange={(e) => update('y', e.target.value)}
+            />
+          </div>
+        )}
+
+        {isFlex && (
+          <div className="input-group">
+            <InputGroupLabel label="Width (cols 1–12)" help="How many of the 12 grid columns this widget spans. Use smaller values to place widgets side by side." />
+            <input
+              type="number"
+              min={1}
+              max={12}
+              value={form.w}
+              onChange={(e) => update('w', parseInt(e.target.value) || 6)}
             />
           </div>
         )}

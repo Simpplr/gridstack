@@ -3,6 +3,13 @@ import { HelpTip } from './HelpTip';
 
 const SECTION_TEMPLATES = [
   {
+    id: 'flex',
+    label: 'Flex Layout',
+    desc: 'Free-flow, variable widths',
+    preview: { flex: true },
+    columns: [{ width: 12, initialWidgets: [] }],
+  },
+  {
     id: '1-col',
     label: '1 column',
     desc: '100%',
@@ -93,8 +100,22 @@ const SECTION_TEMPLATES = [
 ];
 
 function SectionPreview({ preview }) {
-  const { cols, nested } = preview;
+  if (preview.flex) {
+    return (
+      <div className="section-preview-box section-preview-flex">
+        <div className="section-preview-flex-row">
+          <div className="section-preview-flex-tile" style={{ flex: 2 }} />
+          <div className="section-preview-flex-tile" style={{ flex: 1 }} />
+        </div>
+        <div className="section-preview-flex-row">
+          <div className="section-preview-flex-tile" style={{ flex: 1 }} />
+          <div className="section-preview-flex-tile" style={{ flex: 2 }} />
+        </div>
+      </div>
+    );
+  }
 
+  const { cols, nested } = preview;
   return (
     <div className="section-preview-box">
       {cols.map((flex, i) => (

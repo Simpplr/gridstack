@@ -7,6 +7,8 @@ import WidgetLibrary from './components/WidgetLibrary';
 import SectionTemplates from './components/SectionTemplates';
 import EventLog from './components/EventLog';
 import SelectedWidgetPanel from './components/SelectedWidgetPanel';
+import WhitespacePanel from './components/WhitespacePanel';
+import ScenariosPanel from './components/ScenariosPanel';
 
 const INITIAL_OPTIONS = {
   column: 12,
@@ -62,6 +64,7 @@ export default function App() {
   const [selectedWidgetId, setSelectedWidgetId] = useState(null);
   const [activeColumn, setActiveColumn] = useState(null);
   const [sectionOverrides, setSectionOverrides] = useState({});
+  const [noDataStrategy, setNoDataStrategy] = useState('reflow');
   const [mode, setMode] = useState('builder');
   const gridRef = useRef(null);
   const isPreview = mode === 'preview';
@@ -132,6 +135,28 @@ export default function App() {
     });
   }, []);
 
+  const handleUpdateSectionLabel = useCallback((sectionId, label) => {
+    setSections((prev) =>
+      prev.map((s) => (s.id === sectionId ? { ...s, label } : s))
+    );
+  }, []);
+
+  const handleUpdateSectionBackground = useCallback((sectionId, color) => {
+    setSections((prev) =>
+      prev.map((s) => (s.id === sectionId ? { ...s, background: color || undefined } : s))
+    );
+  }, []);
+
+  const handleUpdateNoDataStrategy = useCallback((strategy) => {
+    setNoDataStrategy(strategy);
+  }, []);
+
+  const handleUpdateColumnHeightStrategy = useCallback((sectionId, strategy) => {
+    setSections((prev) =>
+      prev.map((s) => (s.id === sectionId ? { ...s, columnHeightStrategy: strategy } : s))
+    );
+  }, []);
+
   const handleActiveColumnChange = useCallback((sectionId, colIndex) => {
     setActiveColumn({ sectionId, colIndex });
   }, []);
@@ -162,6 +187,10 @@ export default function App() {
       })()
     : null;
 
+  const isFlexTarget = activeColumn
+    ? sections.find((s) => s.id === activeColumn.sectionId)?.templateId === 'flex'
+    : false;
+
   return (
     <>
       <header className="app-header">
@@ -189,10 +218,15 @@ export default function App() {
       <div className="main-layout">
         {!isPreview && (
           <aside className="sidebar">
+            <ScenariosPanel onLoad={(sections) => gridRef.current?.load(sections)} />
             <SectionTemplates onAddSection={handleAddSection} />
             <WidgetLibrary />
             <GridOptionsPanel options={gridOptions} onChange={setGridOptions} />
-            <AddWidgetPanel onAdd={handleAddWidget} activeLabel={activeLabel} />
+            <WhitespacePanel
+              noDataStrategy={noDataStrategy}
+              onChangeNoDataStrategy={handleUpdateNoDataStrategy}
+            />
+            <AddWidgetPanel onAdd={handleAddWidget} activeLabel={activeLabel} isFlex={isFlexTarget} />
             {selectedWidgetId && (
               <SelectedWidgetPanel
                 widgetId={selectedWidgetId}
@@ -224,7 +258,11 @@ export default function App() {
               onRemoveSection={handleRemoveSection}
               onMoveSection={handleMoveSection}
               onLoadLayout={handleLoadLayout}
+              onUpdateSectionLabel={handleUpdateSectionLabel}
+              onUpdateSectionBackground={handleUpdateSectionBackground}
               mode={mode}
+              noDataStrategy={noDataStrategy}
+              onUpdateColumnHeightStrategy={handleUpdateColumnHeightStrategy}
             />
           </div>
           {!isPreview && <EventLog events={events} onClear={handleClearEvents} />}

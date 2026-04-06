@@ -1,0 +1,6 @@
+/* === Section UX styles === */
+
+/* Section background transition — smooth when toggling colors */
+.dashboard-section {
+  transition: background 0.2s ease;
+}

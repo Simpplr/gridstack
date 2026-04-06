@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useImperativeHandle, forwardRef } from 're
 import { GridStack } from 'gridstack';
 import { GridOptionControls } from './GridOptionsPanel';
 import 'gridstack/dist/gridstack.min.css';
+import './WidgetTiles.css';
 
 let widgetCounter = 10;
 
@@ -9,18 +10,93 @@ export function getNextWidgetId() {
   return `w-${widgetCounter++}`;
 }
 
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+GridStack.renderCB = (el, w) => {
+  el.innerHTML = renderWidgetHTML(w);
+};
+
 function renderWidgetHTML(w) {
   const id = w.id || getNextWidgetId();
   const origH = w.h ?? 1;
   const origY = w.y ?? '?';
-  return `<button class="widget-remove" title="Remove widget">&times;</button>
-    <div class="widget-inner" data-widget-id="${id}" data-orig-h="${origH}" data-orig-y="${origY}">
-    <div class="widget-title">${w.content || id}</div>
+
+  let innerContent;
+
+  if (w.type === 'metric') {
+    innerContent = `<div class="widget-type-tile widget-type-metric">
+      <div class="metric-value">1,284</div>
+      <div class="metric-label">${escHtml(w.content || 'Metric')}</div>
+      <div class="metric-trend trend-up">↑ 12% vs last week</div>
+    </div>`;
+  } else if (w.type === 'chart') {
+    innerContent = `<div class="widget-type-tile widget-type-chart">
+      <div class="chart-header">${escHtml(w.content || 'Chart')}</div>
+      <div class="chart-area">
+        <div class="chart-bars">
+          <div class="chart-bar" style="height:60%"></div>
+          <div class="chart-bar" style="height:80%"></div>
+          <div class="chart-bar" style="height:45%"></div>
+          <div class="chart-bar" style="height:90%"></div>
+          <div class="chart-bar" style="height:55%"></div>
+          <div class="chart-bar" style="height:70%"></div>
+          <div class="chart-bar" style="height:85%"></div>
+          <div class="chart-bar" style="height:40%"></div>
+        </div>
+      </div>
+      <div class="chart-legend"><span class="legend-dot"></span>Series A</div>
+    </div>`;
+  } else if (w.type === 'text') {
+    innerContent = `<div class="widget-type-tile widget-type-text">
+      <div class="text-title">${escHtml(w.content || 'Description')}</div>
+      <div class="text-body">
+        <div class="text-line"></div>
+        <div class="text-line"></div>
+        <div class="text-line text-line-short"></div>
+        <div class="text-line"></div>
+        <div class="text-line text-line-short"></div>
+      </div>
+    </div>`;
+  } else if (w.type === 'table') {
+    innerContent = `<div class="widget-type-tile widget-type-table">
+      <div class="table-title">${escHtml(w.content || 'Table')}</div>
+      <table class="tile-table">
+        <thead><tr><th>Name</th><th>Value</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><td>Alpha</td><td>1,204</td><td class="trend-up">+4.2%</td></tr>
+          <tr><td>Beta</td><td>867</td><td class="trend-down">-1.8%</td></tr>
+          <tr><td>Gamma</td><td>2,341</td><td class="trend-up">+8.1%</td></tr>
+          <tr><td>Delta</td><td>543</td><td class="trend-down">-0.4%</td></tr>
+        </tbody>
+      </table>
+    </div>`;
+  } else if (w.type === 'async-metric' || w.type === 'async-chart') {
+    const asyncType = w.type === 'async-metric' ? 'metric' : 'chart';
+    innerContent = `<div class="widget-type-tile widget-type-async widget-async-loading" data-async-type="${asyncType}" data-async-delay="${w.asyncDelay || 2}">
+      <div class="skeleton-header"></div>
+      <div class="skeleton-line"></div>
+      <div class="skeleton-line skeleton-line-short"></div>
+      <div class="skeleton-line"></div>
+    </div>`;
+  } else {
+    innerContent = `<div class="widget-title">${escHtml(w.content || id)}</div>
     <div class="widget-info">
-      <span class="widget-info-id">id: ${id}</span>
+      <span class="widget-info-id">id: ${escHtml(id)}</span>
       <span class="widget-info-orig">row: ${origY}, h: ${origH}</span>
       <span class="widget-info-live">row: ${origY}, h: ${origH}</span>
-    </div>
+    </div>`;
+  }
+
+  return `<button class="widget-remove" title="Remove widget">&times;</button>
+    <div class="widget-inner" data-widget-id="${id}" data-orig-h="${origH}" data-orig-y="${origY}">
+    ${innerContent}
   </div>`;
 }
 
@@ -44,12 +120,9 @@ function applyMarginCSS(grid, margin) {
   style.setProperty('--gs-item-margin-right', val);
   style.setProperty('--gs-item-margin-bottom', val);
   style.setProperty('--gs-item-margin-left', val);
-  // #region agent log
-  fetch('http://127.0.0.1:7594/ingest/7bf8ff2b-c413-4255-b7f4-3989d1d6f455',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d8677d'},body:JSON.stringify({sessionId:'d8677d',location:'DashboardSection.jsx:applyMarginCSS',message:'applyMarginCSS called',data:{margin,val,elTag:grid.el?.tagName,elClass:grid.el?.className,styleAfter:grid.el?.style?.cssText?.substring(0,200)},timestamp:Date.now(),hypothesisId:'H1'})}).catch(()=>{});
-  // #endregion
 }
 
-function buildGridOpts(gridOptions) {
+function buildGridOpts(gridOptions, isFlex = false) {
   return {
     column: gridOptions?.column || 12,
     cellHeight: gridOptions?.cellHeight || 80,
@@ -61,11 +134,70 @@ function buildGridOpts(gridOptions) {
     disableResize: gridOptions?.disableResize || false,
     acceptWidgets: true,
     alwaysShowResizeHandle: gridOptions?.alwaysShowResizeHandle || 'mobile',
-    resizable: { handles: 's' },
+    // Flex layout: resize width (e/w handles); column layout: resize height (s handle)
+    resizable: isFlex ? { handles: 'e, w' } : { handles: 's' },
     maxRow: gridOptions?.maxRow || 0,
     minRow: gridOptions?.minRow || 0,
   };
 }
+
+function scheduleAsyncLoad(grid, n) {
+  const delay = (n.asyncDelay || 2) * 1000;
+  return setTimeout(() => {
+    if (!grid || !n.el) return;
+    const inner = n.el.querySelector('.widget-inner');
+    if (!inner) return;
+    const asyncEl = inner.querySelector('.widget-type-async');
+    if (!asyncEl) return;
+    const asyncType = asyncEl.dataset.asyncType;
+
+    const loadedHTML = asyncType === 'chart'
+      ? `<div class="widget-type-tile widget-type-chart">
+           <div class="chart-header">${escHtml(n.content || 'Chart')}</div>
+           <div class="chart-area"><div class="chart-bars">
+             <div class="chart-bar" style="height:60%"></div>
+             <div class="chart-bar" style="height:80%"></div>
+             <div class="chart-bar" style="height:45%"></div>
+             <div class="chart-bar" style="height:90%"></div>
+             <div class="chart-bar" style="height:55%"></div>
+             <div class="chart-bar" style="height:70%"></div>
+             <div class="chart-bar" style="height:85%"></div>
+             <div class="chart-bar" style="height:40%"></div>
+           </div></div>
+           <div class="chart-legend"><span class="legend-dot"></span>Series A</div>
+         </div>`
+      : `<div class="widget-type-tile widget-type-metric">
+           <div class="metric-value">1,284</div>
+           <div class="metric-label">${escHtml(n.content || 'Metric')}</div>
+           <div class="metric-trend trend-up">↑ 12% vs last week</div>
+         </div>`;
+
+    inner.querySelector('.widget-type-async').outerHTML = loadedHTML;
+
+    const badge = document.createElement('div');
+    badge.className = 'async-loaded-badge';
+    badge.textContent = `✓ loaded in ${n.asyncDelay || 2}s`;
+    inner.appendChild(badge);
+
+    if (asyncType === 'chart' && !grid.opts.sizeToContent) {
+      const currentH = n.h || 3;
+      if (currentH < 5) {
+        grid.update(n.el, { h: 5 });
+      }
+    }
+  }, delay);
+}
+
+const BG_PRESETS = [
+  { label: 'None', value: '' },
+  { label: 'Subtle grey', value: '#1e1e2e' },
+  { label: 'Blue tint', value: '#0f1f3d' },
+  { label: 'Green tint', value: '#0f2818' },
+  { label: 'Purple tint', value: '#1a0f2e' },
+  { label: 'Warm dark', value: '#2a1a0f' },
+  { label: 'Slate', value: '#162032' },
+  { label: 'Charcoal', value: '#1a1a1a' },
+];
 
 const DashboardSection = forwardRef(function DashboardSection(
   {
@@ -85,22 +217,36 @@ const DashboardSection = forwardRef(function DashboardSection(
     isFirst,
     isLast,
     mode,
+    background = '',
+    onUpdateBackground = null,
+    onUpdateLabel = null,
+    noDataStrategy = 'reflow',
+    onUpdateColumnHeightStrategy = null,
   },
   ref
 ) {
   const colRefs = useRef([]);
   const gridRefs = useRef([]);
+  const savedPositionsRef = useRef(null);
   const [colWidgetCounts, setColWidgetCounts] = useState(
     () => section.columns.map((col) => col.initialWidgets?.length || 0)
   );
   const [showSettings, setShowSettings] = useState(false);
+  const [editingLabel, setEditingLabel] = useState(false);
+  const [draftLabel, setDraftLabel] = useState(section.label);
+
+  useEffect(() => { setDraftLabel(section.label); }, [section.label]);
 
   useImperativeHandle(ref, () => ({
     addWidgetToColumn: (colIndex, opts) => {
       const grid = gridRefs.current[colIndex];
       if (!grid) return;
       const id = opts.id || getNextWidgetId();
-      grid.addWidget({ ...opts, id, w: 12, x: 0, content: opts.content || id });
+      if (section.templateId === 'flex') {
+        grid.addWidget({ ...opts, id, content: opts.content || id });
+      } else {
+        grid.addWidget({ ...opts, id, w: 12, x: 0, content: opts.content || id });
+      }
     },
     getColumnGrids: () => gridRefs.current.filter(Boolean),
     getAllNodes: () => {
@@ -116,10 +262,13 @@ const DashboardSection = forwardRef(function DashboardSection(
         widgets: gridRefs.current[i] ? gridRefs.current[i].save(false) : [],
       })),
     load: (columnData) => {
+      const isFlex = section.templateId === 'flex';
       columnData.forEach((cd, i) => {
         const g = gridRefs.current[i];
         if (g && cd.widgets) {
-          const normalized = cd.widgets.map((w) => ({ ...w, w: 12, x: 0 }));
+          const normalized = isFlex
+            ? cd.widgets
+            : cd.widgets.map((w) => ({ ...w, w: 12, x: 0 }));
           g.load(normalized);
         }
       });
@@ -145,6 +294,8 @@ const DashboardSection = forwardRef(function DashboardSection(
         if (el) {
           g.update(el, opts);
           updateWidgetInfo(el, el.gridstackNode);
+          el.classList.toggle('widget-excluded', !!el.gridstackNode.excluded);
+          el.classList.toggle('widget-no-data', !!el.gridstackNode.noData);
           return true;
         }
       }
@@ -165,11 +316,9 @@ const DashboardSection = forwardRef(function DashboardSection(
   }));
 
   useEffect(() => {
-    GridStack.renderCB = (el, w) => {
-      el.innerHTML = renderWidgetHTML(w);
-    };
-
     const cleanups = [];
+
+    const isFlex = section.templateId === 'flex';
 
     section.columns.forEach((col, colIndex) => {
       const wrapper = colRefs.current[colIndex];
@@ -177,17 +326,18 @@ const DashboardSection = forwardRef(function DashboardSection(
       const gridEl = wrapper.querySelector('.grid-stack');
       if (!gridEl) return;
 
-      const grid = GridStack.init(buildGridOpts(gridOptions), gridEl);
+      const grid = GridStack.init(buildGridOpts(gridOptions, isFlex), gridEl);
       gridRefs.current[colIndex] = grid;
-      // #region agent log
-      fetch('http://127.0.0.1:7594/ingest/7bf8ff2b-c413-4255-b7f4-3989d1d6f455',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d8677d'},body:JSON.stringify({sessionId:'d8677d',location:'DashboardSection.jsx:init',message:'after GridStack.init',data:{marginOpt:gridOptions?.margin,gridMarginOpts:{margin:grid.opts.margin,marginTop:grid.opts.marginTop,marginUnit:grid.opts.marginUnit},styleBeforeApply:grid.el?.style?.cssText?.substring(0,200)},timestamp:Date.now(),hypothesisId:'H3,H4'})}).catch(()=>{});
-      // #endregion
       applyMarginCSS(grid, gridOptions?.margin ?? 10);
 
       if (col.initialWidgets?.length) {
-        col.initialWidgets.forEach((w) => {
-          const id = w.id || getNextWidgetId();
-          grid.addWidget({ ...w, id, w: 12, x: 0, content: w.content || id });
+        col.initialWidgets.forEach((widgetDef) => {
+          const id = widgetDef.id || getNextWidgetId();
+          if (isFlex) {
+            grid.addWidget({ ...widgetDef, id, content: widgetDef.content || id });
+          } else {
+            grid.addWidget({ ...widgetDef, id, w: 12, x: 0, content: widgetDef.content || id });
+          }
         });
       }
 
@@ -213,25 +363,30 @@ const DashboardSection = forwardRef(function DashboardSection(
           renderIfNeeded(n);
           if (n.el) updateWidgetInfo(n.el, n);
         });
+        items.forEach((n) => {
+          if (n.el) {
+            n.el.classList.toggle('widget-excluded', !!n.excluded);
+            n.el.classList.toggle('widget-no-data', !!n.noData);
+          }
+        });
         setTimeout(() => items.forEach(renderIfNeeded), 50);
         syncCount();
         onEvent?.('added', items);
-        // #region agent log
-        setTimeout(() => {
-          const firstItem = grid.getGridItems()[0];
-          if (firstItem) {
-            const content = firstItem.querySelector('.grid-stack-item-content');
-            const computed = content ? window.getComputedStyle(content) : null;
-            const gridStyle = grid.el.style;
-            fetch('http://127.0.0.1:7594/ingest/7bf8ff2b-c413-4255-b7f4-3989d1d6f455',{method:'POST',headers:{'Content-Type':'application/json','X-Debug-Session-Id':'d8677d'},body:JSON.stringify({sessionId:'d8677d',location:'DashboardSection.jsx:added',message:'widget added - checking computed styles',data:{gridCSSVars:{top:gridStyle.getPropertyValue('--gs-item-margin-top'),right:gridStyle.getPropertyValue('--gs-item-margin-right')},computedInsets:{top:computed?.top,right:computed?.right,bottom:computed?.bottom,left:computed?.left,position:computed?.position},itemStyle:firstItem.style.cssText?.substring(0,150)},timestamp:Date.now(),hypothesisId:'H2,H5'})}).catch(()=>{});
+        items.forEach((n) => {
+          if (n.type === 'async-metric' || n.type === 'async-chart') {
+            const timerId = scheduleAsyncLoad(grid, n);
+            cleanups.push(() => clearTimeout(timerId));
           }
-        }, 200);
-        // #endregion
+        });
       });
       grid.on('dropped', (ev, prev, newW) => {
-        if (newW.el) grid.update(newW.el, { w: 12, x: 0 });
+        if (!isFlex && newW.el) grid.update(newW.el, { w: 12, x: 0 });
         renderIfNeeded(newW);
         setTimeout(() => renderIfNeeded(newW), 50);
+        if (newW.type === 'async-metric' || newW.type === 'async-chart') {
+          const timerId = scheduleAsyncLoad(grid, newW);
+          cleanups.push(() => clearTimeout(timerId));
+        }
         syncCount();
         onEvent?.('dropped', [newW]);
       });
@@ -327,6 +482,121 @@ const DashboardSection = forwardRef(function DashboardSection(
   }, [mode, gridOptions?.staticGrid]);
 
   useEffect(() => {
+    const isPreview = mode === 'preview';
+
+    gridRefs.current.forEach((grid) => {
+      if (!grid) return;
+
+      if (isPreview) {
+        const items = grid.getGridItems();
+
+        // Save full node data for every item so we can restore later.
+        // savedPositionsRef maps widgetId → { x, y, w, h, detached }
+        // detached=true means we called removeWidget so engine doesn't see it.
+        if (!savedPositionsRef.current) savedPositionsRef.current = {};
+        items.forEach((el) => {
+          const n = el.gridstackNode;
+          if (n?.id && !savedPositionsRef.current[n.id]) {
+            savedPositionsRef.current[n.id] = { x: n.x, y: n.y, w: n.w, h: n.h, detached: false };
+          }
+        });
+
+        // Determine what to do with each item.
+        const toDetach = []; // items to removeWidget from engine
+
+        items.forEach((el) => {
+          const n = el.gridstackNode;
+          if (!n) return;
+          // Reset any leftover styles first (handles strategy change while already in preview)
+          el.style.display = '';
+          const content = el.querySelector('.grid-stack-item-content');
+          if (content) content.style.visibility = '';
+
+          if (n.excluded) {
+            el.style.display = 'none';
+            toDetach.push(el);
+          } else if (n.noData) {
+            if (noDataStrategy === 'preserve-gap') {
+              if (content) content.style.visibility = 'hidden';
+            } else if (noDataStrategy === 'reflow') {
+              el.style.display = 'none';
+              toDetach.push(el);
+            } else {
+              // 'collapse': display:none but keep in engine — intentionally shows the gap problem
+              el.style.display = 'none';
+            }
+          }
+        });
+
+        // Remove detached items from the engine (keeps DOM element, removes grid node).
+        // This is what allows compact() to treat that space as empty.
+        toDetach.forEach((el) => {
+          const id = el.gridstackNode?.id;
+          if (id && savedPositionsRef.current[id]) {
+            savedPositionsRef.current[id].detached = true;
+          }
+          grid.removeWidget(el, false);
+        });
+
+        // Compact fills the freed space (only meaningful when items were detached).
+        if (toDetach.length > 0) {
+          grid.compact();
+        }
+      } else {
+        // ── Builder restore ──
+        if (savedPositionsRef.current) {
+          const saved = savedPositionsRef.current;
+
+          // Items still in the engine: restore positions and visibility.
+          grid.getGridItems().forEach((el) => {
+            el.style.display = '';
+            const content = el.querySelector('.grid-stack-item-content');
+            if (content) content.style.visibility = '';
+            const n = el.gridstackNode;
+            if (n?.id && saved[n.id]) {
+              grid.update(el, { x: saved[n.id].x, y: saved[n.id].y, w: saved[n.id].w, h: saved[n.id].h });
+            }
+          });
+
+          // Items that were detached from the engine: re-add via makeWidget.
+          Object.entries(saved).forEach(([id, pos]) => {
+            if (!pos.detached) return;
+            // Find the DOM element — it's still in the grid container but has no gridstackNode
+            const gridEl = grid.el;
+            const el = Array.from(gridEl.querySelectorAll('.grid-stack-item')).find(
+              (item) => !item.gridstackNode && item.querySelector(`[data-widget-id="${id}"]`)
+            );
+            if (!el) return;
+            el.style.display = '';
+            el.setAttribute('gs-id', id);
+            el.setAttribute('gs-x', pos.x);
+            el.setAttribute('gs-y', pos.y);
+            el.setAttribute('gs-w', pos.w);
+            el.setAttribute('gs-h', pos.h);
+            grid.makeWidget(el);
+          });
+
+          savedPositionsRef.current = null;
+        } else {
+          grid.getGridItems().forEach((el) => {
+            el.style.display = '';
+            const content = el.querySelector('.grid-stack-item-content');
+            if (content) content.style.visibility = '';
+          });
+        }
+
+        // Restore builder visual classes.
+        grid.getGridItems().forEach((el) => {
+          const n = el.gridstackNode;
+          if (!n) return;
+          el.classList.toggle('widget-excluded', !!n.excluded);
+          el.classList.toggle('widget-no-data', !!n.noData);
+        });
+      }
+    });
+  }, [mode, noDataStrategy]);
+
+  useEffect(() => {
     gridRefs.current.forEach((grid) => {
       if (!grid) return;
       grid.getGridItems().forEach((el) => {
@@ -336,6 +606,7 @@ const DashboardSection = forwardRef(function DashboardSection(
   }, [selectedWidgetId]);
 
   const isPreview = mode === 'preview';
+  const isFlex = section.templateId === 'flex';
   const collapseEmpty = isPreview ? !!gridOptions.collapseEmpty : false;
   const allEmpty = collapseEmpty && colWidgetCounts.every((c) => c === 0);
   const hasOverrides = sectionOverrides && Object.keys(sectionOverrides).length > 0;
@@ -355,12 +626,36 @@ const DashboardSection = forwardRef(function DashboardSection(
   };
 
   return (
-    <div className={sectionClasses}>
+    <div className={sectionClasses} style={background ? { background } : undefined}>
       <div className="section-header">
         <span className="section-label">
-          {section.label}
-          {section.desc && <span className="section-desc"> &mdash; {section.desc}</span>}
-          {allEmpty && <span className="section-all-empty-msg">(all columns empty)</span>}
+          {!isPreview && editingLabel ? (
+            <input
+              className="section-label-input"
+              value={draftLabel}
+              autoFocus
+              onChange={(e) => setDraftLabel(e.target.value)}
+              onBlur={() => {
+                setEditingLabel(false);
+                if (draftLabel.trim()) onUpdateLabel?.(draftLabel.trim());
+                else setDraftLabel(section.label);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') { e.target.blur(); }
+                if (e.key === 'Escape') { setDraftLabel(section.label); setEditingLabel(false); }
+              }}
+            />
+          ) : (
+            <span
+              className={`section-label-text${!isPreview ? ' section-label-editable' : ''}`}
+              onClick={() => { if (!isPreview) setEditingLabel(true); }}
+            >
+              {section.label}
+              {!isPreview && <span className="section-label-edit-hint">✏</span>}
+            </span>
+          )}
+          {section.desc && !editingLabel && <span className="section-desc"> — {section.desc}</span>}
+          {allEmpty && !editingLabel && <span className="section-all-empty-msg">(all columns empty)</span>}
         </span>
         {!isPreview && (
           <div className="section-controls">
@@ -412,10 +707,45 @@ const DashboardSection = forwardRef(function DashboardSection(
               sectionOnly
             />
           </div>
+          <div className="section-bg-picker">
+            <div className="section-bg-picker-label">Background</div>
+            <div className="section-bg-swatches">
+              {BG_PRESETS.map((p) => (
+                <button
+                  key={p.value}
+                  className={`section-bg-swatch${background === p.value ? ' active' : ''}`}
+                  style={p.value ? { background: p.value } : undefined}
+                  title={p.label}
+                  onClick={() => onUpdateBackground?.(p.value)}
+                />
+              ))}
+            </div>
+          </div>
+          {!isFlex && <div className="section-col-strategy">
+            <div className="section-col-strategy-label">Column Heights</div>
+            <div className="section-col-strategy-btns">
+              {[
+                { value: 'equal', label: 'Equal (stretch)', help: 'All columns grow to match the tallest. Shorter columns have whitespace at the bottom.' },
+                { value: 'independent', label: 'Independent', help: 'Each column sizes to its own content. No cross-column alignment.' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  className={`strategy-btn${(section.columnHeightStrategy || 'equal') === opt.value ? ' active' : ''}`}
+                  title={opt.help}
+                  onClick={() => onUpdateColumnHeightStrategy?.(opt.value)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>}
         </div>
       )}
 
-      <div className={`section-columns${allEmpty ? ' section-columns-hidden' : ''}`}>
+      <div
+        className={`section-columns${allEmpty ? ' section-columns-hidden' : ''}`}
+        style={section.columnHeightStrategy === 'independent' ? { alignItems: 'flex-start' } : undefined}
+      >
         {section.columns.map((col, i) => {
           const isActive =
             activeColumn?.sectionId === section.id && activeColumn?.colIndex === i;

@@ -129,6 +129,42 @@ export default function SelectedWidgetPanel({ widgetId, gridRef, onDeselect, onD
             </label>
           </div>
 
+          <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px solid var(--border-color)' }}>
+            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-secondary)', marginBottom: 8 }}>
+              Visibility Simulation
+            </div>
+
+            <div className="control-row">
+              <OptionLabel
+                label="Excluded (RBAC)"
+                help="Simulates this tile being excluded for this user due to audience/role targeting. In Preview: tile is hidden, space preserved. Toggle column height strategy to see whitespace options."
+              />
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={!!node.excluded}
+                  onChange={(e) => handleUpdate('excluded', e.target.checked || undefined)}
+                />
+                <span className="slider" />
+              </label>
+            </div>
+
+            <div className="control-row">
+              <OptionLabel
+                label="No Data"
+                help="Simulates this tile having no data to display. In Preview: applies the No-Data Strategy from the Whitespace panel (Reflow / Preserve Gap / Collapse)."
+              />
+              <label className="toggle">
+                <input
+                  type="checkbox"
+                  checked={!!node.noData}
+                  onChange={(e) => handleUpdate('noData', e.target.checked || undefined)}
+                />
+                <span className="slider" />
+              </label>
+            </div>
+          </div>
+
           <button
             className="btn btn-danger"
             style={{ width: '100%', marginTop: 8 }}

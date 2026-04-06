@@ -1,5 +1,6 @@
 import { useRef, useMemo, useImperativeHandle, forwardRef } from 'react';
 import DashboardSection from './DashboardSection';
+import './SectionUX.css';
 
 const GLOBAL_ONLY_KEYS = new Set(['column', 'rtl', 'animate', 'alwaysShowResizeHandle']);
 
@@ -28,7 +29,11 @@ const GridDashboard = forwardRef(function GridDashboard(
     onRemoveSection,
     onMoveSection,
     onLoadLayout,
+    onUpdateSectionLabel,
+    onUpdateSectionBackground,
     mode,
+    noDataStrategy,
+    onUpdateColumnHeightStrategy,
   },
   ref
 ) {
@@ -72,6 +77,7 @@ const GridDashboard = forwardRef(function GridDashboard(
           templateId: section.templateId,
           label: section.label,
           desc: section.desc,
+          ...(section.background ? { background: section.background } : {}),
           columns: section.columns.map((col, ci) => ({
             id: col.id,
             width: col.width,
@@ -150,7 +156,12 @@ const GridDashboard = forwardRef(function GridDashboard(
             onMoveDown={() => onMoveSection(section.id, 1)}
             isFirst={idx === 0}
             isLast={idx === sections.length - 1}
+            background={section.background || ''}
+            onUpdateBackground={(color) => onUpdateSectionBackground?.(section.id, color)}
+            onUpdateLabel={(label) => onUpdateSectionLabel?.(section.id, label)}
             mode={mode}
+            noDataStrategy={noDataStrategy}
+            onUpdateColumnHeightStrategy={(strategy) => onUpdateColumnHeightStrategy?.(section.id, strategy)}
           />
         );
       })}
