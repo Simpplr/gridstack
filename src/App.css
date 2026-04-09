@@ -898,6 +898,7 @@ body {
   min-width: 90px;
 }
 
+.log-event.event-tile-menu { color: var(--accent); }
 .log-event.event-added { color: var(--success); }
 .log-event.event-removed { color: var(--danger); }
 .log-event.event-change { color: var(--warning); }

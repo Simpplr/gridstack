@@ -101,7 +101,7 @@ export default function AddWidgetPanel({ onAdd, activeLabel, isFlex = false }) {
           <OptionLabel label="Tile Type" help="Visual style of the tile. Async types simulate late-loading API data." />
           <select value={form.type} onChange={(e) => {
             const t = e.target.value;
-            const heights = { metric: 2, chart: 4, text: 3, table: 5, 'async-metric': 2, 'async-chart': 3 };
+            const heights = { metric: 2, chart: 4, text: 3, table: 5, 'pages-list': 8, 'async-metric': 2, 'async-chart': 3 };
             update('type', t);
             if (heights[t]) update('h', heights[t]);
           }}>
@@ -110,6 +110,7 @@ export default function AddWidgetPanel({ onAdd, activeLabel, isFlex = false }) {
             <option value="chart">Chart</option>
             <option value="text">Text Block</option>
             <option value="table">Table</option>
+            <option value="pages-list">Pages list (rows + ⋮ menu)</option>
             <option value="async-metric">Async Metric (loads in Xs)</option>
             <option value="async-chart">Async Chart (loads in Xs, grows)</option>
           </select>

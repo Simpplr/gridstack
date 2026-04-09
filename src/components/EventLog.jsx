@@ -14,6 +14,7 @@ function formatItems(items) {
   return items
     .map((n) => {
       if (!n) return '?';
+      if (n.detail) return n.detail;
       return `${n.id || '?'} (${n.x},${n.y} ${n.w}x${n.h})`;
     })
     .join(', ');

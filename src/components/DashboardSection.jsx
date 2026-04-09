@@ -77,6 +77,44 @@ function renderWidgetHTML(w) {
         </tbody>
       </table>
     </div>`;
+  } else if (w.type === 'pages-list') {
+    const header = escHtml(w.content || 'Pages');
+    const row = (thumbClass, t, place, date) => {
+      const et = escHtml(t);
+      return `<div class="page-list-row" data-row-title="${et}">
+        <div class="page-list-thumb ${thumbClass}" aria-hidden="true"></div>
+        <div class="page-list-body">
+          <div class="page-list-kind">Page</div>
+          <div class="page-list-title">${et}</div>
+          <div class="page-list-meta"><span class="page-list-place">${escHtml(place)}</span> <span class="page-list-on">on ${escHtml(date)}</span></div>
+        </div>
+        <div class="page-item-menu-wrap">
+          <button type="button" class="page-item-menu-btn" aria-expanded="false" aria-haspopup="true" aria-label="Options for ${et}">⋮</button>
+          <div class="page-item-menu" role="menu">
+            <button type="button" class="page-item-menu-item" role="menuitem" data-action="open">Open</button>
+            <button type="button" class="page-item-menu-item" role="menuitem" data-action="edit">Edit</button>
+            <button type="button" class="page-item-menu-item" role="menuitem" data-action="share">Share</button>
+            <button type="button" class="page-item-menu-item page-item-menu-item-danger" role="menuitem" data-action="remove">Remove</button>
+          </div>
+        </div>
+      </div>`;
+    };
+    innerContent = `<div class="widget-type-tile widget-type-pages">
+      <div class="pages-header">${header}</div>
+      <div class="pages-tabs" role="tablist">
+        <button type="button" class="pages-tab is-active" data-pages-tab="latest">Latest</button>
+        <button type="button" class="pages-tab" data-pages-tab="popular">Popular</button>
+      </div>
+      <div class="pages-list">
+        ${row('page-thumb-a', 'Pdf Content', 'All Employees', 'Mar 14, 2024')}
+        ${row('page-thumb-b', 'Sight seeing in SFO', 'San Francisco', 'Mar 12, 2024')}
+        ${row('page-thumb-c', 'Quarterly overview', 'Test Site Rakesh', 'Feb 2, 2024')}
+        ${row('page-thumb-d', 'Night market walkthrough', 'Taipei', 'Jan 18, 2024')}
+      </div>
+      <div class="pages-footer">
+        <button type="button" class="pages-show-more">Show more</button>
+      </div>
+    </div>`;
   } else if (w.type === 'async-metric' || w.type === 'async-chart') {
     const asyncType = w.type === 'async-metric' ? 'metric' : 'chart';
     innerContent = `<div class="widget-type-tile widget-type-async widget-async-loading" data-async-type="${asyncType}" data-async-delay="${w.asyncDelay || 2}">
@@ -318,6 +356,17 @@ const DashboardSection = forwardRef(function DashboardSection(
   useEffect(() => {
     const cleanups = [];
 
+    const closePageMenus = (e) => {
+      if (e.target.closest?.('.page-item-menu-wrap')) return;
+      document.querySelectorAll('.page-item-menu.is-open').forEach((menu) => {
+        menu.classList.remove('is-open');
+        const btn = menu.parentElement?.querySelector('.page-item-menu-btn');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      });
+    };
+    document.addEventListener('click', closePageMenus);
+    cleanups.push(() => document.removeEventListener('click', closePageMenus));
+
     const isFlex = section.templateId === 'flex';
 
     section.columns.forEach((col, colIndex) => {
@@ -413,15 +462,81 @@ const DashboardSection = forwardRef(function DashboardSection(
 
       const handleClick = (e) => {
         onActivateColumn?.(section.id, colIndex);
-        const removeBtn = e.target.closest('.widget-remove');
-        if (removeBtn) {
-          const itemEl = e.target.closest('.grid-stack-item');
-          if (itemEl) grid.removeWidget(itemEl);
+
+        const itemEl = e.target.closest('.grid-stack-item');
+        const widgetId = itemEl?.gridstackNode?.id;
+
+        const tab = e.target.closest('.pages-tab');
+        if (tab) {
+          e.stopPropagation();
+          const tabsRoot = tab.closest('.pages-tabs');
+          tabsRoot?.querySelectorAll('.pages-tab').forEach((t) => {
+            t.classList.toggle('is-active', t === tab);
+          });
           return;
         }
-        const itemEl = e.target.closest('.grid-stack-item');
-        if (itemEl?.gridstackNode) onSelectWidget?.(itemEl.gridstackNode.id);
+
+        if (e.target.closest('.pages-show-more')) {
+          e.stopPropagation();
+          onEvent?.('tile-menu', [
+            { detail: widgetId ? `show more (widget ${widgetId})` : 'show more (pages list)' },
+          ]);
+          if (widgetId) onSelectWidget?.(widgetId);
+          return;
+        }
+
+        const menuBtn = e.target.closest('.page-item-menu-btn');
+        if (menuBtn) {
+          e.stopPropagation();
+          const wrap = menuBtn.closest('.page-item-menu-wrap');
+          const menu = wrap?.querySelector('.page-item-menu');
+          const willOpen = !menu?.classList.contains('is-open');
+          document.querySelectorAll('.page-item-menu.is-open').forEach((m) => {
+            if (m !== menu) {
+              m.classList.remove('is-open');
+              m.parentElement?.querySelector('.page-item-menu-btn')?.setAttribute('aria-expanded', 'false');
+            }
+          });
+          menu?.classList.toggle('is-open', willOpen);
+          menuBtn.setAttribute('aria-expanded', String(!!willOpen));
+          if (widgetId) onSelectWidget?.(widgetId);
+          return;
+        }
+
+        const menuItem = e.target.closest('.page-item-menu-item');
+        if (menuItem) {
+          e.stopPropagation();
+          const row = menuItem.closest('.page-list-row');
+          const rowTitle = row?.dataset.rowTitle || '';
+          const action = menuItem.dataset.action || '';
+          menuItem.closest('.page-item-menu')?.classList.remove('is-open');
+          menuItem.closest('.page-item-menu-wrap')?.querySelector('.page-item-menu-btn')?.setAttribute('aria-expanded', 'false');
+          onEvent?.('tile-menu', [
+            {
+              detail: `${action}: "${rowTitle}"${widgetId ? ` — widget ${widgetId}` : ''}`,
+            },
+          ]);
+          if (widgetId) onSelectWidget?.(widgetId);
+          return;
+        }
+
+        const removeBtn = e.target.closest('.widget-remove');
+        if (removeBtn) {
+          const rmItem = e.target.closest('.grid-stack-item');
+          if (rmItem) grid.removeWidget(rmItem);
+          return;
+        }
+        if (widgetId) onSelectWidget?.(widgetId);
       };
+
+      const stopPagesPointer = (e) => {
+        const el = e.target;
+        if (el.closest?.('.widget-type-pages') && el.closest('button')) {
+          e.stopPropagation();
+        }
+      };
+      gridEl.addEventListener('mousedown', stopPagesPointer, true);
+      cleanups.push(() => gridEl.removeEventListener('mousedown', stopPagesPointer, true));
 
       gridEl.addEventListener('click', handleClick);
       cleanups.push(() => {
